@@ -66,21 +66,47 @@ const app = createApp({
   template: `
     <section class="card auth-card prime-shell">
       <p-card>
-        <template #title>Site Builder</template>
-        <template #subtitle>Create your account or sign in to edit your website.</template>
+        <template #title>
+          <div class="row between">
+            <span>Site Builder</span>
+            <i class="pi pi-sparkles" aria-hidden="true"></i>
+          </div>
+        </template>
+        <template #subtitle>Use your account to create and edit websites.</template>
         <template #content>
-          <div class="stack">
-            <p-selectbutton v-model="mode" :options="modeOptions" optionLabel="label" optionValue="value" class="full"></p-selectbutton>
+          <div class="stack p-fluid">
+            <p-selectbutton
+              v-model="mode"
+              :options="modeOptions"
+              optionLabel="label"
+              optionValue="value"
+              class="full"
+            ></p-selectbutton>
+            <p class="muted">
+              {{ mode === 'login' ? 'Sign in to continue editing your projects.' : 'Create an account to start building websites.' }}
+            </p>
             <div class="stack">
               <label class="field-label" for="emailInput">Email</label>
               <p-inputtext id="emailInput" v-model="email" type="email" autocomplete="email" placeholder="you@example.com"></p-inputtext>
             </div>
             <div class="stack">
               <label class="field-label" for="passwordInput">Password</label>
-              <p-password id="passwordInput" v-model="password" :feedback="false" toggleMask autocomplete="current-password"></p-password>
+              <p-password
+                id="passwordInput"
+                v-model="password"
+                :feedback="false"
+                toggleMask
+                :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+              ></p-password>
             </div>
             <p-message v-if="error" severity="error" :closable="false">{{ error }}</p-message>
-            <p-button :label="submitLabel" :loading="loading" @click="submit"></p-button>
+            <p-button
+              :label="submitLabel"
+              :icon="mode === 'login' ? 'pi pi-sign-in' : 'pi pi-user-plus'"
+              :loading="loading"
+              class="full"
+              @click="submit"
+            ></p-button>
           </div>
         </template>
       </p-card>
