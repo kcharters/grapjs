@@ -1,15 +1,12 @@
 const { createApp, ref, computed, onMounted } = Vue;
 
 const pv = window.PrimeVue || window.primevue || {};
-const pvPlugin = (pv.config && pv.config.default) || pv.default || pv.config || null;
+const pvPlugin = pv.Config || (pv.config && pv.config.default) || pv.default || pv.config || null;
+const pvThemePreset = window.PrimeUIX?.Themes?.Lara || null;
 
 const app = createApp({
   setup() {
     const mode = ref('login');
-    const modeOptions = [
-      { label: 'Login', value: 'login' },
-      { label: 'Register', value: 'register' },
-    ];
     const email = ref('');
     const password = ref('');
     const loading = ref(false);
@@ -54,7 +51,6 @@ const app = createApp({
 
     return {
       mode,
-      modeOptions,
       email,
       password,
       loading,
@@ -75,19 +71,28 @@ const app = createApp({
         <template #subtitle>Use your account to create and edit websites.</template>
         <template #content>
           <div class="stack p-fluid">
-            <p-selectbutton
-              v-model="mode"
-              :options="modeOptions"
-              optionLabel="label"
-              optionValue="value"
-              class="full"
-            ></p-selectbutton>
+            <div class="row full mobile-stack">
+              <p-button
+                label="Login"
+                :severity="mode === 'login' ? null : 'secondary'"
+                :outlined="mode !== 'login'"
+                class="full"
+                @click="mode = 'login'"
+              ></p-button>
+              <p-button
+                label="Register"
+                :severity="mode === 'register' ? null : 'secondary'"
+                :outlined="mode !== 'register'"
+                class="full"
+                @click="mode = 'register'"
+              ></p-button>
+            </div>
             <p class="muted">
               {{ mode === 'login' ? 'Sign in to continue editing your projects.' : 'Create an account to start building websites.' }}
             </p>
             <div class="stack">
               <label class="field-label" for="emailInput">Email</label>
-              <p-inputtext id="emailInput" v-model="email" type="email" autocomplete="email" placeholder="you@example.com"></p-inputtext>
+              <p-inputtext id="emailInput" v-model="email" type="email" autocomplete="email" placeholder="you@example.com" @keyup.enter="submit"></p-inputtext>
             </div>
             <div class="stack">
               <label class="field-label" for="passwordInput">Password</label>
@@ -97,6 +102,7 @@ const app = createApp({
                 :feedback="false"
                 toggleMask
                 :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+                @keyup.enter="submit"
               ></p-password>
             </div>
             <p-message v-if="error" severity="error" :closable="false">{{ error }}</p-message>
@@ -114,12 +120,14 @@ const app = createApp({
   `,
 });
 
-if (pvPlugin) app.use(pvPlugin);
+if (pvPlugin) {
+  const config = pvThemePreset ? { theme: { preset: pvThemePreset } } : undefined;
+  app.use(pvPlugin, config);
+}
 app
   .component('p-button', pv.Button || pv.button)
   .component('p-card', pv.Card || pv.card)
   .component('p-inputtext', pv.InputText || pv.inputtext)
   .component('p-password', pv.Password || pv.password)
   .component('p-message', pv.Message || pv.message)
-  .component('p-selectbutton', pv.SelectButton || pv.selectbutton)
   .mount('#app');

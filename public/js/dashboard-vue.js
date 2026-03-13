@@ -1,7 +1,8 @@
 const { createApp, ref, onMounted } = Vue;
 
 const pv = window.PrimeVue || window.primevue || {};
-const pvPlugin = (pv.config && pv.config.default) || pv.default || pv.config || null;
+const pvPlugin = pv.Config || (pv.config && pv.config.default) || pv.default || pv.config || null;
+const pvThemePreset = window.PrimeUIX?.Themes?.Lara || null;
 
 const app = createApp({
   setup() {
@@ -128,7 +129,10 @@ const app = createApp({
   `,
 });
 
-if (pvPlugin) app.use(pvPlugin);
+if (pvPlugin) {
+  const config = pvThemePreset ? { theme: { preset: pvThemePreset } } : undefined;
+  app.use(pvPlugin, config);
+}
 app
   .component('p-button', pv.Button || pv.button)
   .component('p-card', pv.Card || pv.card)
