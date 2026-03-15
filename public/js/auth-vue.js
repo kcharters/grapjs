@@ -60,15 +60,23 @@ const app = createApp({
     };
   },
   template: `
-    <section class="card auth-card prime-shell">
+    <section class="card auth-card prime-shell cms-auth-card">
       <p-card>
         <template #title>
-          <div class="row between">
-            <span>Site Builder</span>
+          <div class="row between cms-brand-row">
+            <div class="row">
+              <span>Site Builder</span>
+              <p-tag value="CMS Studio" severity="success"></p-tag>
+            </div>
             <i class="pi pi-sparkles" aria-hidden="true"></i>
           </div>
         </template>
-        <template #subtitle>Use your account to create and edit websites.</template>
+        <template #subtitle>
+          <div class="cms-subtitle-wrap">
+            <span>Use your account to create and edit websites.</span>
+            <small class="muted">PrimeVue powered visual CMS for content + commerce.</small>
+          </div>
+        </template>
         <template #content>
           <div class="stack p-fluid">
             <div class="row full mobile-stack">
@@ -113,6 +121,11 @@ const app = createApp({
               class="full"
               @click="submit"
             ></p-button>
+            <div class="auth-meta muted">
+              <span><i class="pi pi-check-circle"></i> Autosave editing</span>
+              <span><i class="pi pi-check-circle"></i> Multi-page publish</span>
+              <span><i class="pi pi-check-circle"></i> Blog + shop ready</span>
+            </div>
           </div>
         </template>
       </p-card>
@@ -130,4 +143,5 @@ app
   .component('p-inputtext', pv.InputText || pv.inputtext)
   .component('p-password', pv.Password || pv.password)
   .component('p-message', pv.Message || pv.message)
+  .component('p-tag', pv.Tag || pv.tag)
   .mount('#app');

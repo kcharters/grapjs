@@ -95,24 +95,60 @@ const app = createApp({
     };
   },
   template: `
-    <section class="card prime-shell">
+    <section class="card auth-card dashboard-card prime-shell cms-dashboard-card">
       <p-card>
-        <template #title>Your Websites</template>
-        <template #subtitle>Signed in as {{ userEmail }}</template>
+        <template #title>
+          <div class="row between cms-brand-row">
+            <div class="row">
+              <span>Site Builder</span>
+              <p-tag value="Dashboard" severity="success"></p-tag>
+            </div>
+            <i class="pi pi-sparkles" aria-hidden="true"></i>
+          </div>
+        </template>
+        <template #subtitle>
+          <div class="cms-subtitle-wrap">
+            <span>Signed in as {{ userEmail }}. Create and manage your websites.</span>
+            <small class="muted">Everything you publish from here is ready for your CMS flow.</small>
+          </div>
+        </template>
         <template #content>
-          <div class="stack">
-            <div class="row between mobile-stack">
-              <div class="row mobile-stack full">
-                <p-inputtext v-model="newProjectName" placeholder="New site name" class="full"></p-inputtext>
+          <div class="stack p-fluid">
+            <div class="dashboard-stats">
+              <article class="dashboard-stat-card">
+                <small>Projects</small>
+                <strong>{{ projects.length }}</strong>
+              </article>
+              <article class="dashboard-stat-card">
+                <small>Status</small>
+                <strong>{{ loading ? 'Syncing' : 'Ready' }}</strong>
+              </article>
+              <article class="dashboard-stat-card">
+                <small>Workspace</small>
+                <strong>PrimeVue CMS</strong>
+              </article>
+            </div>
+
+            <div class="stack">
+              <label class="field-label">New Site</label>
+              <div class="row full mobile-stack">
+                <p-inputtext v-model="newProjectName" placeholder="e.g. My Blog Shop" class="full"></p-inputtext>
                 <p-button label="Create site" icon="pi pi-plus" @click="createProject"></p-button>
               </div>
-              <p-button label="Log out" severity="secondary" outlined @click="logout"></p-button>
+            </div>
+
+            <div class="row between mobile-stack">
+              <p class="muted">Open a project to continue editing in the visual builder.</p>
+              <div class="row mobile-stack">
+                <a href="/admin.html" class="ghost-link">Admin</a>
+                <p-button label="Log out" severity="secondary" outlined @click="logout"></p-button>
+              </div>
             </div>
 
             <p-message v-if="error" severity="error" :closable="false">{{ error }}</p-message>
 
             <div class="stack">
-              <h2>Projects</h2>
+              <h2>Your Projects</h2>
               <div v-if="loading" class="muted">Loading projects...</div>
               <ul v-else-if="projects.length" class="project-list">
                 <li v-for="project in projects" :key="project.id" class="project-item">
@@ -138,4 +174,5 @@ app
   .component('p-card', pv.Card || pv.card)
   .component('p-inputtext', pv.InputText || pv.inputtext)
   .component('p-message', pv.Message || pv.message)
+  .component('p-tag', pv.Tag || pv.tag)
   .mount('#app');

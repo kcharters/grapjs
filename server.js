@@ -6,15 +6,19 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const Database = require('better-sqlite3');
 const multer = require('multer');
+const Stripe = require('stripe');
 require('dotenv').config();
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET;
+const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || '';
 
 if (!JWT_SECRET) {
   throw new Error('Missing JWT_SECRET. Add it to your environment variables.');
 }
+
+const stripe = STRIPE_SECRET_KEY ? new Stripe(STRIPE_SECRET_KEY) : null;
 
 const dataDir = path.join(__dirname, 'data');
 if (!fs.existsSync(dataDir)) {
@@ -44,6 +48,26 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id)
+  );
+
+  CREATE TABLE IF NOT EXISTS form_submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_name TEXT NOT NULL,
+    customer_email TEXT NOT NULL,
+    items_json TEXT NOT NULL,
+    subtotal_cents INTEGER NOT NULL,
+    total_cents INTEGER NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'USD',
+    status TEXT NOT NULL DEFAULT 'pending',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
 
@@ -80,6 +104,14 @@ const escapeHtml = (value) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+
+const toMoneyCents = (value) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return 0;
+  }
+  return Math.round(parsed * 100);
+};
 
 const authRequired = (req, res, next) => {
   const token = req.cookies.auth_token;
@@ -170,6 +202,202 @@ app.get('/api/auth/me', authRequired, (req, res) => {
     return res.status(401).json({ error: 'User not found' });
   }
   return res.json({ user });
+});
+
+app.post('/api/public/forms/contact', (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').trim();
+  const subject = String(req.body.subject || '').trim();
+  const message = String(req.body.message || '').trim();
+  const pageUrl = String(req.body.pageUrl || '').trim();
+
+  if (!name || !email || !message) {
+    return res.status(400).json({ error: 'Name, email, and message are required' });
+  }
+
+  const payload = {
+    name,
+    email,
+    subject,
+    message,
+    pageUrl,
+  };
+
+  db.prepare('INSERT INTO form_submissions (type, payload_json) VALUES (?, ?)')
+    .run('contact', JSON.stringify(payload));
+
+  return res.status(201).json({ success: true, message: 'Thanks, your message has been sent.' });
+});
+
+app.post('/api/public/checkout', (req, res) => {
+  const customerName = String(req.body.customerName || '').trim();
+  const customerEmail = String(req.body.customerEmail || '').trim();
+  const notes = String(req.body.notes || '').trim();
+  const incomingItems = Array.isArray(req.body.items) ? req.body.items : [];
+
+  if (!customerName || !customerEmail) {
+    return res.status(400).json({ error: 'Customer name and email are required' });
+  }
+
+  if (!incomingItems.length) {
+    return res.status(400).json({ error: 'Checkout cart is empty' });
+  }
+
+  const items = incomingItems
+    .map((item) => {
+      const id = String(item.id || '').trim() || `item-${Date.now()}`;
+      const name = String(item.name || 'Product').trim();
+      const qty = Math.max(1, Math.round(Number(item.qty) || 1));
+      const priceCents = toMoneyCents(item.price);
+      return { id, name, qty, priceCents };
+    })
+    .filter((item) => item.priceCents > 0);
+
+  if (!items.length) {
+    return res.status(400).json({ error: 'No valid purchasable items found' });
+  }
+
+  const subtotalCents = items.reduce((sum, item) => sum + item.priceCents * item.qty, 0);
+  const totalCents = subtotalCents;
+
+  const result = db.prepare(
+    `INSERT INTO orders
+      (customer_name, customer_email, items_json, subtotal_cents, total_cents, currency, status, notes)
+     VALUES (?, ?, ?, ?, ?, 'USD', 'pending', ?)`
+  ).run(
+    customerName,
+    customerEmail,
+    JSON.stringify(items),
+    subtotalCents,
+    totalCents,
+    notes
+  );
+
+  return res.status(201).json({
+    success: true,
+    orderId: result.lastInsertRowid,
+    message: `Order #${result.lastInsertRowid} placed`,
+    total: (totalCents / 100).toFixed(2),
+    currency: 'USD',
+  });
+});
+
+app.post('/api/public/checkout/session', async (req, res) => {
+  if (!stripe) {
+    return res.status(400).json({ error: 'Stripe is not configured on this server' });
+  }
+
+  const incomingItems = Array.isArray(req.body.items) ? req.body.items : [];
+  if (!incomingItems.length) {
+    return res.status(400).json({ error: 'Checkout cart is empty' });
+  }
+
+  const items = incomingItems
+    .map((item) => {
+      const id = String(item.id || '').trim() || `item-${Date.now()}`;
+      const name = String(item.name || 'Product').trim();
+      const qty = Math.max(1, Math.round(Number(item.qty) || 1));
+      const priceCents = toMoneyCents(item.price);
+      return { id, name, qty, priceCents };
+    })
+    .filter((item) => item.priceCents > 0);
+
+  if (!items.length) {
+    return res.status(400).json({ error: 'No valid purchasable items found' });
+  }
+
+  const baseUrl =
+    (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+  const successUrl = `${baseUrl}/?checkout=success`;
+  const cancelUrl = `${baseUrl}/?checkout=cancelled`;
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      line_items: items.map((item) => ({
+        quantity: item.qty,
+        price_data: {
+          currency: 'usd',
+          unit_amount: item.priceCents,
+          product_data: {
+            name: item.name,
+            metadata: { productId: item.id },
+          },
+        },
+      })),
+    });
+
+    return res.status(201).json({ success: true, checkoutUrl: session.url, sessionId: session.id });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Stripe checkout failed' });
+  }
+});
+
+app.get('/api/admin/forms', authRequired, (req, res) => {
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+  const forms = db
+    .prepare(
+      `SELECT id, type, payload_json AS payloadJson, created_at AS createdAt
+       FROM form_submissions
+       ORDER BY id DESC
+       LIMIT ?`
+    )
+    .all(limit)
+    .map((row) => {
+      let payload = {};
+      try {
+        payload = row.payloadJson ? JSON.parse(row.payloadJson) : {};
+      } catch (_err) {
+        payload = {};
+      }
+      return { ...row, payload };
+    });
+
+  return res.json({ forms });
+});
+
+app.get('/api/admin/orders', authRequired, (req, res) => {
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+  const orders = db
+    .prepare(
+      `SELECT id, customer_name AS customerName, customer_email AS customerEmail,
+              items_json AS itemsJson, subtotal_cents AS subtotalCents, total_cents AS totalCents,
+              currency, status, notes, created_at AS createdAt
+       FROM orders
+       ORDER BY id DESC
+       LIMIT ?`
+    )
+    .all(limit)
+    .map((row) => {
+      let items = [];
+      try {
+        items = row.itemsJson ? JSON.parse(row.itemsJson) : [];
+      } catch (_err) {
+        items = [];
+      }
+      return { ...row, items };
+    });
+
+  return res.json({ orders });
+});
+
+app.patch('/api/admin/orders/:id', authRequired, (req, res) => {
+  const validStatuses = new Set(['pending', 'paid', 'fulfilled', 'cancelled']);
+  const nextStatus = String(req.body.status || '').trim().toLowerCase();
+  if (!validStatuses.has(nextStatus)) {
+    return res.status(400).json({ error: 'Invalid order status' });
+  }
+
+  const existing = db.prepare('SELECT id FROM orders WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Order not found' });
+  }
+
+  db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(nextStatus, req.params.id);
+  return res.json({ success: true });
 });
 
 app.get('/api/projects', authRequired, (req, res) => {
@@ -300,6 +528,9 @@ app.post('/api/projects/:id/publish', authRequired, (req, res) => {
   }
 
   const pages = Array.isArray(req.body.pages) ? req.body.pages : [];
+  const settings = req.body.settings && typeof req.body.settings === 'object' ? req.body.settings : {};
+  const siteSettings = settings.site && typeof settings.site === 'object' ? settings.site : settings;
+  const shopSettings = settings.shop && typeof settings.shop === 'object' ? settings.shop : {};
   if (!pages.length) {
     return res.status(400).json({ error: 'No page payload provided for publish' });
   }
@@ -346,16 +577,30 @@ app.post('/api/projects/:id/publish', authRequired, (req, res) => {
     const metaDescriptionTag = page.metaDescription
       ? `<meta name="description" content="${escapeHtml(page.metaDescription)}" />`
       : '';
+    const langRaw = String(siteSettings.siteLanguage || 'en').trim() || 'en';
+    const lang = /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(langRaw) ? langRaw : 'en';
+    const faviconTag = siteSettings.faviconUrl
+      ? `<link rel="icon" href="${escapeHtml(String(siteSettings.faviconUrl))}" />`
+      : '';
+    const analyticsId = String(siteSettings.analyticsId || '').trim();
+    const currency = String(shopSettings.currency || 'USD').trim() || 'USD';
+    const checkoutMode = String(shopSettings.checkoutMode || 'auto').trim() || 'auto';
+    const cartBehavior = String(shopSettings.cartBehavior || 'persistent').trim() || 'persistent';
+    const analyticsScript = analyticsId
+      ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${escapeHtml(analyticsId)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${escapeHtml(analyticsId)}');</script>`
+      : '';
     const outputHtml = `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(pageTitle)}</title>
   ${metaDescriptionTag}
+  ${faviconTag}
   <style>${css}</style>
+  ${analyticsScript}
 </head>
-<body>${navMarkup}${html}</body>
+<body data-currency="${escapeHtml(currency)}" data-checkout-mode="${escapeHtml(checkoutMode)}" data-cart-behavior="${escapeHtml(cartBehavior)}">${navMarkup}${html}<script src="/js/site-runtime.js" defer></script></body>
 </html>`;
 
     fs.writeFileSync(outputFile, outputHtml, 'utf8');
