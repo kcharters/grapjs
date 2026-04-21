@@ -17,8 +17,9 @@
   --radius-sm: 9px;
 }
 
-* {
+*, ::before, ::after {
   box-sizing: border-box;
+  border-radius: 8px !important;
 }
 
 body {
@@ -31,6 +32,7 @@ body {
     linear-gradient(180deg, #f7faff 0%, var(--bg) 55%, #edf2fa 100%);
   color: var(--ink);
   letter-spacing: 0.01em;
+
 }
 
 h1,

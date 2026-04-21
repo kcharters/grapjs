@@ -435,6 +435,7 @@ button:not(.p-button),
   inset: 0;
   pointer-events: none;
   border-left: 1px solid #e4f0ee;
+  border-radius: 8px !important;
 }
 
 /* GrapesJS panel shell */
@@ -474,7 +475,7 @@ button:not(.p-button),
   background: linear-gradient(180deg, #f8fcfb 0%, #edf7f4 100%);
   border-color: var(--gjs-line);
   border-radius: 12px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 #gjs .gjs-pn-btn {
@@ -581,6 +582,12 @@ button:not(.p-button),
 #gjs .gjs-frame {
   border-radius: 16px;
   border: 1px solid #dbe5f4;
+}
+#gjs .gjs-block-category {
+  box-sizing: border-box;
+  border-radius: 8px;
+  margin: 4px 6px;
+  overflow: hidden;
 }
 
 @media (max-width: 900px) {
