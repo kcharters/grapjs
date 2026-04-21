@@ -27,11 +27,20 @@ body {
   margin: 0;
   font-family: var(--editor-font-ui);
   color: var(--editor-ink);
+  height: 100vh;
+  overflow: hidden;
   background:
     radial-gradient(circle at 0% 0%, #dff7f2 0%, transparent 36%),
     radial-gradient(circle at 100% 0%, #ddf2ff 0%, transparent 31%),
     radial-gradient(circle at 50% 120%, #e2f2ee 0%, transparent 36%),
     var(--editor-bg);
+}
+
+.editor-root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .editor-topbar {
@@ -115,9 +124,12 @@ button:not(.p-button),
 .editor-layout {
   display: grid;
   grid-template-columns: 290px 1fr;
-  min-height: calc(100vh - 112px);
+  grid-template-rows: 1fr;
+  flex: 1;
+  min-height: 0;
   gap: 0.55rem;
   padding: 0.55rem;
+  overflow: hidden;
 }
 
 .pages-sidebar {
@@ -130,7 +142,7 @@ button:not(.p-button),
   align-items: stretch;
   align-content: flex-start;
   gap: 0.58rem;
-  max-height: calc(100vh - 128px);
+  max-height: 100%;
   overflow: auto;
 }
 
@@ -194,7 +206,7 @@ button:not(.p-button),
 }
 
 .sidebar-accordion-btn:focus-visible {
-  outline: 2px solid #44a99d;
+  outline: 2px solid ;
   outline-offset: -2px;
 }
 
@@ -410,7 +422,7 @@ button:not(.p-button),
 #gjs {
   border: none;
   min-width: 0;
-  background: #fff;
+  height: 100%;
   box-shadow: inset 0 0 0 1px #dce9e6;
   position: relative;
   border-radius: 14px;
@@ -445,6 +457,16 @@ button:not(.p-button),
 
 #gjs .gjs-editor {
   background: #f3faf8;
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  margin-right: 0.35rem !important;
+}
+
+#gjs .gjs-editor-cont {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  position: relative !important;
 }
 
 /* Top/side panels */
@@ -452,7 +474,6 @@ button:not(.p-button),
   background: linear-gradient(180deg, #f8fcfb 0%, #edf7f4 100%);
   border-color: var(--gjs-line);
   border-radius: 12px;
-  margin: 0.35rem;
   overflow: hidden;
 }
 
@@ -465,6 +486,32 @@ button:not(.p-button),
 #gjs .gjs-pn-btn:hover {
   background: #dff2ee;
   color: #0f766e;
+}
+
+/* Blocks panel scrollable container */
+#gjs .gjs-pn-views-container {
+  overflow-y: auto;
+  max-height: calc(100vh - 106px);
+  scrollbar-width: thin;
+  scrollbar-color: #9fd8ce #edf7f4;
+}
+
+#gjs .gjs-pn-views-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+#gjs .gjs-pn-views-container::-webkit-scrollbar-track {
+  background: #edf7f4;
+  border-radius: 4px;
+}
+
+#gjs .gjs-pn-views-container::-webkit-scrollbar-thumb {
+  background: #9fd8ce;
+  border-radius: 4px;
+}
+
+#gjs .gjs-pn-views-container::-webkit-scrollbar-thumb:hover {
+  background: #0f766e;
 }
 
 /* Blocks, style manager, traits, layers */

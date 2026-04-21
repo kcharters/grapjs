@@ -1064,7 +1064,7 @@ button, .btn, .button {
       const plugin = window.grapesjsPresetWebpage;
       editor.value = grapesjs.init({
         container: '#gjs',
-        height: 'calc(100vh - 92px)',
+        height: '100%',
         fromElement: false,
         allowScripts: 1,
         storageManager: false,
